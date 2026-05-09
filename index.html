@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>turncheck</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-2: #182244;
+      --text: #eef2ff;
+      --muted: #9fb0d9;
+      --line: #2b396b;
+      --accent: #7aa2ff;
+      --accent-2: #8ef0d1;
+      --danger: #ff8b8b;
+      --success: #5ee0a1;
+      --warn: #ffd36a;
+      --shadow: 0 20px 50px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(180deg, #0a0f1d 0%, #10172d 100%);
+      color: var(--text);
+    }
+    .wrap { width: min(100%, 1400px); margin: 0 auto; padding: 24px; }
+    .hero, .panel { background: rgba(18, 25, 51, .9); border: 1px solid rgba(255,255,255,.06); border-radius: 18px; box-shadow: var(--shadow); }
+    .hero { padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: clamp(30px, 4vw, 46px); line-height: 1.05; letter-spacing: -.03em; }
+    p { color: var(--muted); line-height: 1.65; }
+    .panel { padding: 20px; }
+    .grid { display:grid; grid-template-columns: 1.1fr .9fr; gap:18px; }
+    .field { display:grid; gap:8px; margin-bottom:14px; }
+    label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    textarea, input {
+      width:100%; border-radius:14px; border:1px solid var(--line); background:#0d1430; color:var(--text);
+      padding:14px 16px; outline:none; font:inherit;
+    }
+    textarea { min-height: 250px; resize: vertical; }
+    textarea:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(122,162,255,.14); }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; }
+    button {
+      height:44px; border-radius:999px; border:0; padding:0 18px; cursor:pointer; font-weight:700;
+      background:linear-gradient(135deg, var(--accent), #5d84ff); color:#fff;
+    }
+    button.secondary { background:#1a254a; border:1px solid rgba(255,255,255,.08); color:#dbe5ff; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .summary { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; margin-bottom:18px; }
+    .stat { padding:14px; border-radius:14px; background:var(--panel-2); border:1px solid rgba(255,255,255,.06); }
+    .stat .k { display:block; font-size:24px; font-weight:800; margin-bottom:4px; }
+    .stat .t { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .status { min-height: 20px; margin-top: 10px; color: var(--muted); }
+    .table-wrap { overflow:auto; border-radius:16px; border:1px solid rgba(255,255,255,.06); }
+    table { width:100%; border-collapse: collapse; min-width: 1480px; background:#0d1430; }
+    th, td { padding:12px; border-bottom:1px solid rgba(255,255,255,.06); text-align:left; vertical-align:top; }
+    th { background:#131d3c; color:#cfe0ff; font-size:12px; letter-spacing:.04em; text-transform:uppercase; }
+    tbody tr:hover { background: rgba(122,162,255,.08); }
+    .ok { color: var(--success); }
+    .fail { color: var(--danger); }
+    .tag { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:12px; border:1px solid rgba(255,255,255,.08); }
+    .tag-ok { background:rgba(94,224,161,.12); color:var(--success); }
+    .tag-fail { background:rgba(255,139,139,.12); color:var(--danger); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .examples { display:grid; gap:8px; margin-top:10px; }
+    .example-btn { width:100%; text-align:left; padding:10px 12px; border-radius:12px; background:#111936; color:#dbe5ff; border:1px solid rgba(255,255,255,.06); }
+    .note-box { padding:14px; border-radius:14px; background: rgba(142,240,209,.08); border:1px solid rgba(142,240,209,.16); color:#d8fff3; }
+    .hint-list { margin:0; padding-left:18px; line-height:1.8; }
+    @media (max-width: 960px) {
+      .grid, .summary { grid-template-columns: 1fr; }
+      .wrap { padding: 16px; }
+      table { min-width: 1080px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>turncheck</h1>
+      <p>批量检测 TURN TCP relay 是否可用；当目标检测通过时，额外查询 <span class="mono">ipapi.is</span> 返回 ASN、地理位置、公司等信息。</p>
+    </section>
+
+    <section class="panel">
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="targets">目标列表</label>
+            <textarea id="targets" placeholder="139.55.195.130:3478&#10;test:test@139.55.195.130:3478"></textarea>
+          </div>
+          <div class="actions">
+            <button id="runBtn">开始检测</button>
+            <button id="clearBtn" class="secondary" type="button">清空</button>
+          </div>
+          <div id="status" class="status"></div>
+        </div>
+        <div>
+          <div class="note-box">
+            <strong>说明</strong>
+            <ul class="hint-list">
+              <li>每行一个目标，也支持逗号分隔</li>
+              <li>支持 <span class="mono">ip:port</span> 和 <span class="mono">user:pass@ip:port</span></li>
+              <li>最多一次检测 30 个目标</li>
+              <li>自动拆成每批 5 个，批内顺序执行，再合并结果</li>
+              <li>当前版本只检测 TCP relay，不测 UDP relay</li>
+              <li>检测成功后会查询对应 IP 的 ASN / 地理 / 公司信息</li>
+            </ul>
+          </div>
+          <div class="field" style="margin-top:14px;">
+            <label>快速示例</label>
+            <div class="examples">
+              <button class="example-btn mono" data-value="139.55.195.130:3478">139.55.195.130:3478</button>
+              <button class="example-btn mono" data-value="test:test@139.55.195.130:3478">test:test@139.55.195.130:3478</button>
+              <button class="example-btn mono" data-value="139.55.195.130:3478&#10;test:test@139.55.195.130:3478">两条混合示例</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:20px;">
+      <div class="summary">
+        <div class="stat"><span id="statTotal" class="k">0</span><span class="t">总数</span></div>
+        <div class="stat"><span id="statOk" class="k">0</span><span class="t">可用</span></div>
+        <div class="stat"><span id="statFail" class="k">0</span><span class="t">失败</span></div>
+        <div class="stat"><span id="verifyIp" class="k" style="font-size:16px; line-height:1.4;">-</span><span class="t">验证出口</span></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>目标</th>
+              <th>状态</th>
+              <th>认证</th>
+              <th>软件</th>
+              <th>TCP Relay</th>
+              <th>ASN</th>
+              <th>ASN 组织</th>
+              <th>国家</th>
+              <th>地区</th>
+              <th>城市</th>
+              <th>公司</th>
+              <th>公司类型</th>
+              <th>原因</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr><td colspan="13" style="color:#9fb0d9; text-align:center; padding:28px;">还没有检测结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const targetsEl = document.getElementById('targets');
+    const runBtn = document.getElementById('runBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusEl = document.getElementById('status');
+    const resultsBody = document.getElementById('resultsBody');
+    const statTotal = document.getElementById('statTotal');
+    const statOk = document.getElementById('statOk');
+    const statFail = document.getElementById('statFail');
+    const verifyIp = document.getElementById('verifyIp');
+
+    document.querySelectorAll('.example-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        targetsEl.value = btn.dataset.value.replaceAll('&#10;', '\n');
+      });
+    });
+
+    clearBtn.addEventListener('click', () => {
+      targetsEl.value = '';
+      statusEl.textContent = '';
+      renderResults(null);
+    });
+
+    runBtn.addEventListener('click', runCheck);
+
+    async function runCheck() {
+      const lines = targetsEl.value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean);
+      if (!lines.length) {
+        statusEl.textContent = '请先输入至少一个目标';
+        return;
+      }
+      runBtn.disabled = true;
+      statusEl.textContent = `正在检测 ${lines.length} 个目标（自动按每批 5 个顺序执行）...`;
+      try {
+        const resp = await fetch('/api/turn-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targets: lines }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.success === false) throw new Error(data.error || `请求失败: ${resp.status}`);
+        renderResults(data);
+        statusEl.textContent = `检测完成：${data.ok_count} 个可用，${data.fail_count} 个失败；共 ${data.chunk_count || 0} 批，每批 ${data.chunk_size || 5} 个`;
+      } catch (err) {
+        statusEl.textContent = `检测失败：${err.message || err}`;
+        renderResults(null);
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    function renderResults(data) {
+      if (!data || !Array.isArray(data.results) || !data.results.length) {
+        statTotal.textContent = '0';
+        statOk.textContent = '0';
+        statFail.textContent = '0';
+        verifyIp.textContent = '-';
+        resultsBody.innerHTML = '<tr><td colspan="13" style="color:#9fb0d9; text-align:center; padding:28px;">还没有检测结果</td></tr>';
+        return;
+      }
+      statTotal.textContent = String(data.count ?? data.results.length);
+      statOk.textContent = String(data.ok_count ?? data.results.filter(x => x.ok).length);
+      statFail.textContent = String(data.fail_count ?? data.results.filter(x => !x.ok).length);
+      verifyIp.textContent = data.verify_ip || '-';
+      resultsBody.innerHTML = data.results.map(item => {
+        const ok = item.ok === true;
+        const ipInfo = item.ip_info || {};
+        return `<tr>
+          <td class="mono">${escapeHtml(item.target || item.turn || '')}</td>
+          <td><span class="tag ${ok ? 'tag-ok' : 'tag-fail'}">${ok ? '可用' : '失败'}</span></td>
+          <td>${escapeHtml(item.auth || '')}</td>
+          <td>${escapeHtml(item.software || '')}</td>
+          <td>${item.tcp_relay ? '<span class="ok">true</span>' : '<span class="fail">false</span>'}</td>
+          <td>${escapeHtml(ipInfo.asn || '')}</td>
+          <td>${escapeHtml(ipInfo.asn_org || '')}</td>
+          <td>${escapeHtml(ipInfo.country || '')}${ipInfo.country_code ? ' (' + escapeHtml(ipInfo.country_code) + ')' : ''}</td>
+          <td>${escapeHtml(ipInfo.region || '')}</td>
+          <td>${escapeHtml(ipInfo.city || '')}</td>
+          <td>${escapeHtml(ipInfo.company_name || '')}</td>
+          <td>${escapeHtml(ipInfo.company_type || '')}</td>
+          <td>${escapeHtml(item.reason || '')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+  </script>
+</body>
+</html>
